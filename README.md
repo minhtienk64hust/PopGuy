@@ -24,9 +24,12 @@ An unofficial, modified version of [Coprimal/PopGuy](https://github.com/Coprimal
 - Google Gemini works with a free AI Studio key, and switches between the free models when one runs out of quota.
 - Cmd+E translates the selected text at once, in place of the Cmd+C+C chord that showed the toolbar.
 - Translate comes first on the toolbar, translates to Vietnamese by default, and runs as soon as you pick another language.
+- **Live Translate** in the menu bar shows live subtitles for the sound playing on the Mac (calls, online meetings, videos), using a Gemini key. It needs the Screen & System Audio Recording permission and sends that sound to Google; the microphone is not included.
 - Automatic updates are off, because the official feed would replace this version with the original.
 
-The download links below are for the official app. To get this version, build it from source: see [Build](#build). Xcode also needs the Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`), and without a Developer ID certificate, sign it to run locally:
+**Download this version** (Apple Silicon Macs): [Releases of this fork](https://github.com/minhtienk64hust/PopGuy/releases). It is not notarized by Apple, so the first launch is blocked: open **System Settings → Privacy & Security** and click **Open Anyway**.
+
+All other download links on this page are for the official app. To build this version from source, see [Build](#build). Xcode also needs the Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`), and without a Developer ID certificate, sign it to run locally:
 
 ```sh
 xcodebuild -project macos/PopGuy.xcodeproj -scheme PopGuy -configuration Release -skipMacroValidation \

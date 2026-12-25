@@ -226,6 +226,8 @@ final class SettingsStore: ObservableObject {
         static let terminalComposerEnabled    = "settings.terminalComposerEnabled"
         static let composeShortcut            = "settings.composeShortcut"
         static let emojiPickerEnabled         = "settings.emojiPickerEnabled"
+        static let liveTranslateNoticeAccepted = "settings.liveTranslateNoticeAccepted"
+        static let liveTranslateShowsOriginal = "settings.liveTranslateShowsOriginal"
         static let emojiPickerShortcut        = "settings.emojiPickerShortcut"
         static let emojiSkinTone              = "settings.emojiSkinTone"
         static let confirmCloseAfterResult    = "settings.confirmCloseAfterResult"
@@ -632,6 +634,16 @@ final class SettingsStore: ObservableObject {
         didSet { save(composeShortcut, key: Keys.composeShortcut) }
     }
 
+    /// Whether the user agreed to Live Translate sending the Mac's sound to Google (default: false).
+    @Published var liveTranslateNoticeAccepted: Bool {
+        didSet { defaults.set(liveTranslateNoticeAccepted, forKey: Keys.liveTranslateNoticeAccepted) }
+    }
+
+    /// Whether the Live Translate subtitles also show the original words (default: false).
+    @Published var liveTranslateShowsOriginal: Bool {
+        didSet { defaults.set(liveTranslateShowsOriginal, forKey: Keys.liveTranslateShowsOriginal) }
+    }
+
     /// Whether the Emoji Picker global hotkey is opted in (default: false).
     @Published var emojiPickerEnabled: Bool {
         didSet { defaults.set(emojiPickerEnabled, forKey: Keys.emojiPickerEnabled) }
@@ -920,6 +932,8 @@ final class SettingsStore: ObservableObject {
         }
         composeShortcut          = loadedComposeShortcut
         emojiPickerEnabled       = defaults.object(forKey: Keys.emojiPickerEnabled) as? Bool ?? false
+        liveTranslateNoticeAccepted = defaults.object(forKey: Keys.liveTranslateNoticeAccepted) as? Bool ?? false
+        liveTranslateShowsOriginal = defaults.object(forKey: Keys.liveTranslateShowsOriginal) as? Bool ?? false
         // Same default-unless-taken rule as the compose shortcut, also checking compose.
         if defaults.object(forKey: Keys.emojiPickerShortcut) == nil {
             let fallback = KeyboardShortcut.defaultEmojiPicker

@@ -83,6 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var composerController: ComposerController?
     private var followUpPanelController: FollowUpPanelController?
     private var emojiPickerController: EmojiPickerController?
+    /// Created on first use; needs Screen Recording but not Accessibility.
+    private var liveTranslateController: LiveTranslateController?
     private var permissionObserver: NSObjectProtocol?
 
     // MARK: - Shared services (created once, injected into subsystems)
@@ -335,6 +337,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func applicationWillTerminate(_ notification: Notification) {
         composerController?.applicationWillTerminate()
         followUpPanelController?.closeAll()
+        liveTranslateController?.close()
         // Synchronous (no Task hop): the process exits right after this returns.
         if diagnosticsSessionBegun {
             DiagnosticsLog.shared.log("app", "exit")
@@ -870,6 +873,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         ocrItem.isEnabled = true
         menu.addItem(ocrItem)
 
+        // Live Translate — subtitles for the sound playing on this Mac (calls, meetings, videos).
+        let liveTranslateIsOpen = liveTranslateController?.isOpen ?? false
+        let liveTranslateItem = NSMenuItem(
+            title: liveTranslateIsOpen ? "Stop Live Translate" : "Live Translate\u{2026}",
+            action: #selector(toggleLiveTranslate),
+            keyEquivalent: ""
+        )
+        liveTranslateItem.image = NSImage(systemSymbolName: "captions.bubble", accessibilityDescription: nil)
+        menu.addItem(liveTranslateItem)
+
         // New Composer — shown only while the Terminal Composer is on. The menu
         // is rebuilt on every open (menuNeedsUpdate), so toggling it needs no refresh.
         if settingsStore.terminalComposerEnabled {
@@ -991,6 +1004,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             return
         }
         ocrCaptureController?.beginCapture()
+    }
+
+    /// Shows the Live Translate subtitles and starts listening, or stops and closes them.
+    @objc private func toggleLiveTranslate() {
+        let controller = liveTranslateController ?? LiveTranslateController(
+            settings: settingsStore,
+            keychain: keychainManager,
+            permission: screenRecordingPermission,
+            onOpenProviderSettings: { [weak self] in
+                self?.settingsNavigator.section = .providers
+                self?.openSettings()
+            }
+        )
+        liveTranslateController = controller
+        controller.toggle()
     }
 
     /// Opens an empty composer that pastes into the app that was frontmost when the
