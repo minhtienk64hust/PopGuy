@@ -6,7 +6,7 @@
 // Sections (one header-row tab each, the page shows the selected one's card):
 //   • On text selection: toggle that shows the toolbar on text selection, plus
 //     an "only in editable text" sub-option.
-//   • Keyboard shortcut: Cmd+C+C chord toggle + optional replacement shortcut.
+//   • Keyboard shortcut: Cmd+E chord toggle + optional replacement shortcut.
 //   • Screen Text Capture (OCR): enable toggle, shortcut, Screen Recording
 //     permission. `navigator.focusOCRSection` selects this tab.
 //
@@ -121,7 +121,7 @@ struct TriggersView: View {
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 Image(systemName: "exclamationmark.triangle.fill")
                                     .foregroundStyle(.orange)
-                                Text("This feature may not work well with some editors (e.g., Cursor, VS Code, Notion), especially when you select a large amount of text. Use the Cmd+C+C shortcut in those apps instead.")
+                                Text("This feature may not work well with some editors (e.g., Cursor, VS Code, Notion), especially when you select a large amount of text. Use the Cmd+E shortcut in those apps instead.")
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -137,7 +137,7 @@ struct TriggersView: View {
                                 .labelsHidden()
                         } label: {
                             Text("Only in editable text")
-                            Text("When on, the toolbar appears only for text selected inside a field you can type in (text boxes, editors, compose areas). Selecting read-only text — web page content, chat messages — does nothing, so other apps' own selection features are not interrupted. Cmd+C+C and hotkeys still work on any text.")
+                            Text("When on, the toolbar appears only for text selected inside a field you can type in (text boxes, editors, compose areas). Selecting read-only text — web page content, chat messages — does nothing, so other apps' own selection features are not interrupted. Cmd+E and hotkeys still work on any text.")
                                 .font(.settingsCaption)
                                 .foregroundStyle(.secondary)
                         }
@@ -165,11 +165,11 @@ struct TriggersView: View {
                     // No title: the header-row tab already names the section.
                     SettingsGroup(nil) {
                         LabeledContent {
-                            Toggle("Show toolbar with Cmd+C+C", isOn: $settings.triggerChordEnabled)
+                            Toggle("Translate with Cmd+E", isOn: $settings.triggerChordEnabled)
                                 .toggleStyle(CompactSwitch())
                                 .labelsHidden()
                         } label: {
-                            Text("Show toolbar with Cmd+C+C")
+                            Text("Translate with Cmd+E")
                         }
 
                         SettingsDivider()
@@ -198,14 +198,14 @@ struct TriggersView: View {
                                     if let shortcut = settings.chordReplacementShortcut {
                                         ShortcutBadge(text: shortcut.displayString)
 
-                                        // Clear button — reverts to Cmd+C+C.
+                                        // Clear button — reverts to Cmd+E.
                                         Button {
                                             settings.chordReplacementShortcut = nil
                                         } label: {
                                             Image(systemName: "xmark.circle")
                                         }
                                         .buttonStyle(RowIconButtonStyle())
-                                        .hoverTooltip("Clear — revert to Cmd+C+C")
+                                        .hoverTooltip("Clear — revert to Cmd+E")
                                         .disabled(!settings.triggerChordEnabled)
                                     }
 
@@ -222,7 +222,7 @@ struct TriggersView: View {
                             }
                             .disabled(!settings.triggerChordEnabled)
 
-                            Text("Replaces Cmd+C+C with a single key combo (e.g. ⌘⇧Space). A repeated-key chord like Cmd+C+C cannot be recorded — use one modifier + a key.")
+                            Text("Select text and press Cmd+E to translate it at once. While this is on, Cmd+E does not reach other apps (Use Selection for Find in browsers and editors, Eject in Finder); record another shortcut (e.g. ⌘⇧Space) if you need it there.")
                                 .font(.settingsCaption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)

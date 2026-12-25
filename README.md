@@ -22,6 +22,7 @@ Select text in any app, get a floating toolbar to improve, translate or transfor
 An unofficial, modified version of [Coprimal/PopGuy](https://github.com/Coprimal/PopGuy) (based on 1.5.7, changed on 2026-12-25). macOS changes:
 
 - Google Gemini works with a free AI Studio key, and switches between the free models when one runs out of quota.
+- Cmd+E translates the selected text at once, in place of the Cmd+C+C chord that showed the toolbar.
 - Translate comes first on the toolbar, translates to Vietnamese by default, and runs as soon as you pick another language.
 - Automatic updates are off, because the official feed would replace this version with the original.
 
@@ -40,14 +41,14 @@ open build/Build/Products/Release
 - **Custom AI actions** with your own system prompt, plus a library of ready-made ones.
 - **Plugins and PopClip extensions** (partial support for PopClip).
 - **Providers**: OpenAI, Anthropic (Claude), Ollama / LM Studio (local), DeepL, Google Translate.
-- **Global hotkeys**, and a Cmd+C+C chord to improve the current selection.
+- **Global hotkeys**, and Cmd+E to translate the current selection (macOS).
 - **OCR** to capture text from any screen region.
 - **Terminal Composer** and **Emoji picker** (both off by default).
 - Menu-bar app, no Dock icon. API keys stay in the system Keychain (Windows Credential Manager on Windows, the Secret Service keyring on Linux).
 
 ## Requirements
 
-- **macOS 13 or later**, Apple silicon and Intel. Grant **Accessibility** in System Settings > Privacy & Security to read the selection and detect Cmd+C+C.
+- **macOS 13 or later**, Apple silicon and Intel. Grant **Accessibility** in System Settings > Privacy & Security to read the selection.
 - **Windows 11**, x64 and ARM64. Apps running as administrator are out of reach. The build is not code-signed yet, so SmartScreen warns on first run: click **More info > Run anyway**.
 - **Linux**, x64 and arm64, glibc 2.35 or later (Ubuntu 22.04 and newer).
   - **X11 sessions** are fully supported.

@@ -35,6 +35,24 @@ struct ShortcutBindingTests {
         #expect(store.shortcutBindings == ShortcutBinding.defaultBuiltins)
     }
 
+    @Test("Translate trigger is ⌘E by default; an old toolbar shortcut does not replace it, a new one does")
+    func translateTriggerDefault() throws {
+        let (suite, name) = makeSuite()
+        defer { removeSuite(name) }
+        let commandT = KeyboardShortcut(keyCode: 17, modifierFlags: 1 << 20)
+        suite.set(try JSONEncoder().encode(commandT), forKey: "settings.chordReplacementShortcut")
+
+        let store = SettingsStore(defaults: suite)
+        #expect(store.triggerChordEnabled)
+        #expect(store.translateTriggerShortcut == .defaultTranslateTrigger)
+        #expect(KeyboardShortcut.defaultTranslateTrigger.modifierFlags == 1 << 20)
+        #expect(KeyboardShortcut.defaultTranslateTrigger != .defaultCompose)
+        #expect(!ShortcutBinding.defaultBuiltins.map(\.shortcut).contains(.defaultTranslateTrigger))
+
+        store.chordReplacementShortcut = commandT
+        #expect(SettingsStore(defaults: suite).translateTriggerShortcut == commandT)
+    }
+
     @Test("cleared shortcuts persist as empty and are not reseeded on reload")
     func clearedShortcutsDoNotReseed() {
         let (suite, name) = makeSuite()

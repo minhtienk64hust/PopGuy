@@ -54,7 +54,7 @@ struct GeneralView: View {
                                 .labelsHidden()
                         } label: {
                             Text("Enable PopGuy")
-                            Text("When off, every trigger — text selection, double-click, Cmd+C+C, and hotkeys — is suppressed.")
+                            Text("When off, every trigger — text selection, double-click, Cmd+E, and hotkeys — is suppressed.")
                                 .font(.settingsCaption)
                                 .foregroundStyle(.secondary)
                         }

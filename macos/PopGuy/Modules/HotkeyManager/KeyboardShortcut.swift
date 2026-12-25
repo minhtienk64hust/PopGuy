@@ -203,6 +203,18 @@ extension ShortcutBinding {
     }
 }
 
+// MARK: - Default Translate trigger
+
+extension KeyboardShortcut {
+
+    /// Default trigger that translates the selection at once: ⌘E, the letter resolved
+    /// for the current layout (fallback: US-QWERTY E = 14). In most apps it only means
+    /// "Use Selection for Find", unlike ⌘D (bookmark, Duplicate).
+    @MainActor static var defaultTranslateTrigger: KeyboardShortcut {
+        KeyboardShortcut(keyCode: UInt32(virtualKeyCode(for: "e", fallback: 14)), modifierFlags: 1 << 20)
+    }
+}
+
 // MARK: - Default Compose shortcut
 
 extension KeyboardShortcut {

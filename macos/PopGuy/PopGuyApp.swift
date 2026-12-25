@@ -111,13 +111,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     private var onboardingWindow: NSWindow?
 
-    // MARK: - Phase 5: Hotkeys and double-tap chord
+    // MARK: - Phase 5: Hotkeys
 
     /// Global shortcut manager. Started once when AX is first trusted.
     private var hotkeyManager: HotkeyManager?
-
-    /// CGEventTap-based Cmd+C+C chord detector. Started once when AX is first trusted.
-    private var doubleTapChord: DoubleTapChord?
 
     /// Combine subscription — re-registers hotkeys when shortcut bindings change.
     private var shortcutBindingsCancellable: AnyCancellable?
@@ -477,7 +474,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     // MARK: - Phase 5 wiring
 
-    /// Start HotkeyManager and DoubleTapChord; subscribe to settings changes.
+    /// Start HotkeyManager; subscribe to settings changes.
     /// Called once after AX trust is established. Idempotent.
     private func startHotkeysIfNeeded() {
         guard hotkeyManager == nil else { return }
@@ -499,39 +496,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             .dropFirst()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.applyShortcutBindings() }
-
-        // DoubleTapChord: CGEventTap listening for Cmd+C+C.
-        // The chord shows the toolbar (show-only, no auto-run).
-        // Guards: chord must be enabled AND no replacement shortcut is set.
-        // When a replacement shortcut is configured, the chord is a no-op and the
-        // replacement is registered as a Carbon hotkey via applyShortcutBindings().
-        let chord = DoubleTapChord(
-            captureArmSnapshot: { [weak self] in
-                // Snapshot the clipboard on the first ⌘C so the user's pre-chord
-                // contents can be restored afterward. Only pay the cost when the
-                // chord is the active trigger.
-                //
-                // Cost tradeoff: this runs on every single ⌘C while the chord is
-                // enabled (most are not followed by a second tap, so the snapshot
-                // is discarded). For text clipboards it is negligible; a very
-                // large image/file clipboard pays a main-thread copy per ⌘C. Kept
-                // simple deliberately — revisit with a size guard only if it bites.
-                guard let self,
-                      self.settingsStore.popGuyEnabled,
-                      self.settingsStore.triggerChordEnabled,
-                      self.settingsStore.chordReplacementShortcut == nil else { return nil }
-                return PasteboardSnapshot.capture(from: .general)
-            },
-            onChord: { [weak self] preChordClipboard in
-                guard let self, let controller = self.toolbarController else { return }
-                guard self.settingsStore.popGuyEnabled else { return }
-                guard self.settingsStore.triggerChordEnabled else { return }
-                guard self.settingsStore.chordReplacementShortcut == nil else { return }
-                controller.showToolbarForCurrentSelection(preChordClipboard: preChordClipboard)
-            }
-        )
-        doubleTapChord = chord
-        chord.start()
 
         // Re-apply when chord enabled flag or replacement shortcut changes.
         chordEnabledCancellable = settingsStore.$triggerChordEnabled
@@ -647,16 +611,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         hkm.applyBindings(bindings, actionMap: actionMap)
 
-        // Register the chord-replacement shortcut when set and chord is enabled.
+        // Register the Translate trigger (Cmd+E unless the user recorded another one).
         // applyBindings called unregisterAll() above, so we must re-register here.
-        if let replacementShortcut = settingsStore.chordReplacementShortcut,
-           settingsStore.triggerChordEnabled {
+        if settingsStore.triggerChordEnabled {
             hkm.register(
-                shortcut: replacementShortcut,
+                shortcut: settingsStore.translateTriggerShortcut,
                 for: AppDelegate.chordReplacementActionID
             ) { [weak controller, weak self] in
-                guard self?.settingsStore.popGuyEnabled == true else { return }
-                controller?.showToolbarForCurrentSelection()
+                guard let self, self.settingsStore.popGuyEnabled else { return }
+                controller?.triggerAction(for: .builtin(.translate), customActions: self.settingsStore.customActions)
             }
         }
 

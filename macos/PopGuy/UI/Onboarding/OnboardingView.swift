@@ -6,7 +6,7 @@
 //   0. Welcome — what PopGuy does.
 //   1. Accessibility permission.
 //   2. Provider setup — Local AI vs Cloud API key chooser.
-//   3. Triggers — Cmd+C+C chord + optional replacement + show-on-select.
+//   3. Triggers — Cmd+E chord + optional replacement + show-on-select.
 //   4. Actions — pick built-in toolbar actions.
 //   5. Composer — what the Terminal Composer is, opt-in switch (off by default).
 //   6. Emoji picker — what the ⌘; picker does, opt-in switch (off by default).
@@ -170,7 +170,7 @@ struct OnboardingView: View {
             OnboardingHeader(
                 systemImage: "hand.raised.fill",
                 title: "Accessibility Permission",
-                subtitle: "PopGuy reads selected text via the macOS Accessibility API and installs a keyboard event tap for the Cmd+C+C chord. Both require this permission."
+                subtitle: "PopGuy reads selected text via the macOS Accessibility API and copies the selection when an app does not share it. Both require this permission."
             )
 
             if axPermission.isTrusted {
@@ -222,7 +222,7 @@ struct OnboardingView: View {
             OnboardingHeader(
                 systemImage: "command",
                 title: "How PopGuy Appears",
-                subtitle: "Trigger PopGuy with Cmd+C+C, or show the toolbar when you select text."
+                subtitle: "Translate with Cmd+E, or show the toolbar when you select text."
             )
 
             OnboardingTriggersPage(settings: settings, isRecordingChord: $isRecordingChord)
@@ -298,10 +298,10 @@ struct OnboardingView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                TourRow(icon: "selection.pin.in.out", text: "Select text and press Cmd+C+C, or turn on Show on text selection in Settings.")
+                TourRow(icon: "selection.pin.in.out", text: "To see all actions, turn on Show on text selection in Settings.")
                 TourRow(icon: "wand.and.stars", text: "Tap Improve to rewrite selected text with AI; a diff shows what changed before you apply.")
                 TourRow(icon: "globe", text: "Tap Translate to convert text to your target language.")
-                TourRow(icon: "command", text: "Press Cmd+C+C (double-tap) on selected text to show the toolbar.")
+                TourRow(icon: "command", text: "Press Cmd+E on selected text to translate it at once.")
                 TourRow(icon: "slider.horizontal.3", text: "Create custom AI actions in Settings with your own system prompt.")
             }
 
@@ -434,10 +434,10 @@ private struct OnboardingTriggersPage: View {
 
     private var chordCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Toggle("Show toolbar with Cmd+C+C", isOn: $settings.triggerChordEnabled)
+            Toggle("Translate with Cmd+E", isOn: $settings.triggerChordEnabled)
                 .font(.subheadline)
 
-            Text("Press Cmd+C twice quickly on selected text to show the toolbar.")
+            Text("Press Cmd+E on selected text to translate it at once.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -453,7 +453,7 @@ private struct OnboardingTriggersPage: View {
             }
             .disabled(!settings.triggerChordEnabled)
 
-            Text("You can pick a different shortcut instead of Cmd+C+C (for example ⌘⇧Space).")
+            Text("You can pick a different shortcut instead of Cmd+E (for example ⌘⇧Space).")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -492,10 +492,10 @@ private struct OnboardingTriggersPage: View {
                     Image(systemName: "xmark.circle")
                 }
                 .buttonStyle(.borderless)
-                .hoverTooltip("Clear — revert to Cmd+C+C")
+                .hoverTooltip("Clear — revert to Cmd+E")
                 .disabled(!settings.triggerChordEnabled)
             } else {
-                ShortcutBadge(text: "⌘C+C")
+                ShortcutBadge(text: settings.translateTriggerShortcut.displayString)
             }
 
             Button {
@@ -522,7 +522,7 @@ private struct OnboardingTriggersPage: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
-                Text("May not work well in some editors (for example Cursor, VS Code, or Notion). Use Cmd+C+C there instead.")
+                Text("May not work well in some editors (for example Cursor, VS Code, or Notion). Use Cmd+E there instead.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

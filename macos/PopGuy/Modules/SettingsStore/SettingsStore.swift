@@ -218,7 +218,9 @@ final class SettingsStore: ObservableObject {
         static let inlineToolbarSystemButtons = "settings.inlineToolbarSystemButtons"
         static let doubleClickAssignedAction  = "settings.doubleClickAssignedAction"
         static let triggerChord               = "settings.triggerChord"
-        static let chordReplacementShortcut   = "settings.chordReplacementShortcut"
+        // Not the original "settings.chordReplacementShortcut": a shortcut saved there was
+        // recorded to show the toolbar, and must not override Cmd+E, which translates.
+        static let chordReplacementShortcut   = "settings.translateTriggerShortcut"
         static let ocrEnabled                 = "settings.ocrEnabled"
         static let ocrShortcut                = "settings.ocrShortcut"
         static let terminalComposerEnabled    = "settings.terminalComposerEnabled"
@@ -583,7 +585,7 @@ final class SettingsStore: ObservableObject {
         didSet { saveOptional(doubleClickAssignedAction, key: Keys.doubleClickAssignedAction) }
     }
 
-    /// Whether to trigger the popup via the Cmd+C+C chord (default: true).
+    /// Whether the Cmd+E trigger translates the selection (default: true).
     @Published var triggerChordEnabled: Bool {
         didSet { defaults.set(triggerChordEnabled, forKey: Keys.triggerChord) }
     }
@@ -600,7 +602,10 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(historyStoreFullText, forKey: Keys.historyStoreFullText) }
     }
 
-    /// Optional replacement shortcut for the Cmd+C+C chord (default: nil).
+    /// The shortcut that translates the selection: the recorded one, else Cmd+E.
+    var translateTriggerShortcut: KeyboardShortcut { chordReplacementShortcut ?? .defaultTranslateTrigger }
+
+    /// Optional replacement for the Cmd+E Translate trigger (default: nil).
     @Published var chordReplacementShortcut: KeyboardShortcut? {
         didSet { saveOptional(chordReplacementShortcut, key: Keys.chordReplacementShortcut) }
     }
