@@ -55,15 +55,13 @@
 			</array>
 		</dict>
 	</array>
-	<key>SUFeedURL</key>
-	<string>https://popguy.coprimal.dev/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>7Jsrv7O43J6OLST/qSja1aUb/8qOnAGLYGvEwVdpHAI=</string>
 	<!-- Default automatic update checks to ON and suppress Sparkle's first-run
 	     "check automatically?" prompt. The user can toggle this off in Settings;
 	     Sparkle persists the choice in NSUserDefaults automatically. -->
 	<key>SUEnableAutomaticChecks</key>
-	<true/>
+	<false/>
 	<key>PGReleaseDate</key>
 	<string>2026-06-23</string>
 </dict>

@@ -35,13 +35,27 @@ nonisolated struct GeminiProvider: Provider {
 
     private let apiKey: String
     private let httpClient: HTTPClient
+    /// Models tried, in order, when the requested one is out of quota, overloaded or
+    /// retired. Empty = no fallback (model validation must test the exact id).
+    private let fallbackModels: [String]
+    private let cooldowns: GeminiModelCooldowns
+
+    /// How long one model may stay silent while another can still take over.
+    private static let fallbackTimeout: TimeInterval = 12
 
     /// Canonical v1beta base URL for the native Gemini REST API.
     /// Note: this is NOT the OpenAI-compatible endpoint stored in ProviderKind.gemini.defaultBaseURL.
     private static let nativeBase = "https://generativelanguage.googleapis.com/v1beta"
 
-    init(apiKey: String, session: URLSession = URLSession(configuration: .ephemeral)) {
+    init(
+        apiKey: String,
+        session: URLSession = URLSession(configuration: .ephemeral),
+        fallbackModels: [String] = [],
+        cooldowns: GeminiModelCooldowns = .shared
+    ) {
         self.apiKey = apiKey
+        self.fallbackModels = fallbackModels
+        self.cooldowns = cooldowns
         self.httpClient = HTTPClient(session: session)
     }
 
@@ -53,16 +67,52 @@ nonisolated struct GeminiProvider: Provider {
         model: String,
         options: ProviderOptions
     ) async throws -> AsyncThrowingStream<String, Error> {
-        let request = try GeminiProvider.makeRequest(
-            apiKey: apiKey,
-            baseURL: options.baseURL,
-            model: model,
-            systemPrompt: systemPrompt,
-            input: input,
-            options: options
-        )
-        let rawStream = try await httpClient.sseStream(for: request)
-        return parseDeltas(from: rawStream)
+        let candidates = cooldowns.order([model] + fallbackModels.filter { $0 != model }, apiKey: apiKey)
+        for (index, candidate) in candidates.enumerated() {
+            let isLast = index == candidates.count - 1
+            var request = try GeminiProvider.makeRequest(
+                apiKey: apiKey,
+                baseURL: options.baseURL,
+                model: candidate,
+                systemPrompt: systemPrompt,
+                input: input,
+                options: options
+            )
+            // Only the known-fast free models get the short timeout: a slower model
+            // the user picked may legitimately think for longer.
+            if !isLast, fallbackModels.contains(candidate) {
+                request.timeoutInterval = Self.fallbackTimeout
+            }
+            do {
+                // Throws before any token is emitted, so switching never mixes two answers.
+                let rawStream = try await httpClient.sseStream(for: request)
+                return parseDeltas(from: rawStream)
+            } catch {
+                guard !fallbackModels.isEmpty, let pause = Self.pauseBeforeRetry(after: error) else { throw error }
+                cooldowns.pause(candidate, apiKey: apiKey, for: pause)
+                if isLast { throw error }
+                DiagnosticsLog.shared.log(
+                    "provider", "gemini \(candidate) unavailable, switching to \(candidates[index + 1])")
+            }
+        }
+        throw ProviderError.unexpectedResponse("No Gemini model available")
+    }
+
+    // MARK: - Fallback policy
+
+    /// How long to skip a model after `error`, or nil when another model would not help
+    /// (invalid key, bad request, no network, cancelled).
+    static func pauseBeforeRetry(after error: Error) -> TimeInterval? {
+        if let urlError = error as? URLError { return urlError.code == .timedOut ? 60 : nil }
+        guard case ProviderError.httpError(let code, let body)? = error as? ProviderError else { return nil }
+        switch code {
+        case 429:
+            // Daily quota: check again hourly rather than on every action.
+            return body?.contains("PerDay") == true ? 3600 : 60
+        case 404:           return 3600   // retired, or closed to new users
+        case 500, 503, 504: return 60     // overloaded
+        default:            return nil
+        }
     }
 
     // MARK: - Request builder (internal; also used by tests to assert shape)
@@ -119,14 +169,8 @@ nonisolated struct GeminiProvider: Provider {
         // ProviderOptions.maxTokens defaults to 4096; always forward it to
         // stay consistent with other adapters (AnthropicProvider always sends it).
         var generationConfig: [String: Any] = ["maxOutputTokens": options.maxTokens]
-        // Disable "thinking" only on the Gemini 2.5 Flash family (flash, flash-lite),
-        // which accepts thinkingBudget: 0. This is a positive allowlist, NOT a
-        // "not pro" exclusion: Gemini 2.5 Pro requires a budget >= 128 (0 → 400),
-        // and other non-Flash models reachable via the Gemini API (e.g. Gemma) reject
-        // thinkingConfig entirely (→ 400). Gating on "flash" covers exactly the models
-        // that support turning thinking off and leaves every other model untouched.
-        if model.lowercased().contains("flash") {
-            generationConfig["thinkingConfig"] = ["thinkingBudget": 0]
+        if let thinking = thinkingConfig(for: model) {
+            generationConfig["thinkingConfig"] = thinking
         }
         body["generationConfig"] = generationConfig
 
@@ -138,6 +182,19 @@ nonisolated struct GeminiProvider: Provider {
         req.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         return req
+    }
+
+    /// The "think as little as possible" setting `model` accepts; nil = send nothing.
+    /// A positive allowlist, NOT a "not pro" exclusion: other models reject the field
+    /// or the value (→ 400).
+    /// - Gemini 2.x Flash takes `thinkingBudget: 0`.
+    /// - Later Flash models take `thinkingLevel` (3.5 Flash-Lite answers 400 to a budget),
+    ///   and so does Gemma 4, which otherwise thinks for about 10 s before a translation.
+    static func thinkingConfig(for model: String) -> [String: Any]? {
+        let id = model.lowercased()
+        if id.hasPrefix("gemini-2"), id.contains("flash") { return ["thinkingBudget": 0] }
+        if id.contains("flash") || id.hasPrefix("gemma-4") { return ["thinkingLevel": "minimal"] }
+        return nil
     }
 
     // MARK: - Key validation request
@@ -195,7 +252,11 @@ nonisolated struct GeminiProvider: Provider {
                               let parts      = content["parts"] as? [[String: Any]]
                         else { continue }
 
-                        let combined = parts.compactMap { $0["text"] as? String }.joined()
+                        // Parts marked `thought` are the model's reasoning, not the answer.
+                        let combined = parts
+                            .filter { $0["thought"] as? Bool != true }
+                            .compactMap { $0["text"] as? String }
+                            .joined()
                         guard !combined.isEmpty else { continue }
 
                         continuation.yield(combined)
@@ -207,5 +268,29 @@ nonisolated struct GeminiProvider: Provider {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+}
+
+// MARK: - GeminiModelCooldowns
+
+/// Remembers which models recently failed, so the next action goes straight to one
+/// that works. In memory only. @unchecked Sendable: `until` is guarded by `lock`.
+nonisolated final class GeminiModelCooldowns: @unchecked Sendable {
+    static let shared = GeminiModelCooldowns()
+
+    private struct Key: Hashable { let apiKey: String; let model: String }
+    private let lock = NSLock()
+    private var until: [Key: Date] = [:]
+
+    func pause(_ model: String, apiKey: String, for interval: TimeInterval, now: Date = Date()) {
+        lock.withLock { until[Key(apiKey: apiKey, model: model)] = now.addingTimeInterval(interval) }
+    }
+
+    /// `models` without the paused ones; all of them when every one is paused.
+    func order(_ models: [String], apiKey: String, now: Date = Date()) -> [String] {
+        let ready = lock.withLock {
+            models.filter { (until[Key(apiKey: apiKey, model: $0)] ?? .distantPast) <= now }
+        }
+        return ready.isEmpty ? models : ready
     }
 }

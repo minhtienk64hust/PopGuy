@@ -492,7 +492,7 @@ extension ActionEngine {
             case .googleTranslate:
                 return GoogleTranslateProvider(apiKey: apiKey)
             case .gemini:
-                return GeminiProvider(apiKey: apiKey)
+                return GeminiProvider(apiKey: apiKey, fallbackModels: ProviderKind.geminiFreeModels)
             case .glm, .openRouter, .custom:
                 // These providers speak the OpenAI wire protocol (chat/completions SSE).
                 // OpenAIProvider is reused intentionally; the correct base URL is

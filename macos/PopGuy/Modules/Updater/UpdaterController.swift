@@ -83,6 +83,9 @@ final class UpdaterController: ObservableObject {
     // MARK: - Lifecycle
 
     func start() {
+        // This modified build has no feed: the official one would replace it with the
+        // original app. Unstarted, `canCheckForUpdates` stays false and the UI is disabled.
+        guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil else { return }
         updaterController.startUpdater()
         // Do NOT set automaticallyChecksForUpdates here — that would clobber the
         // user's saved preference every launch. The SUEnableAutomaticChecks key

@@ -114,6 +114,7 @@ struct DiagnosticsTests {
         ("header Authorization: Basic dXNlcjpwYXNzMw== sent", "dXNlcjpwYXNzMw"),
         ("header authorization: RAWAUTHSECRET4", "RAWAUTHSECRET4"),
         ("google key AIzaSyA1234567890abcdefghijklmnopqrstu used", "AIzaSyA1234567890abcdefghijklmnopqrstu"),
+        ("google key AQ.Ab1234567890abcdefghijklmnop_qrstu-vwx used", "Ab1234567890abcdefghijklmnop_qrstu-vwx"),
         ("url ?token=TOKSECRET5&q=1", "TOKSECRET5"),
         ("url ?access_token=ACCSECRET6", "ACCSECRET6"),
         ("secret=SECSECRET7", "SECSECRET7"),

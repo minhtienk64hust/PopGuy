@@ -161,6 +161,91 @@ struct GeminiProviderTests {
         }
     }
 
+    @Test("Flash 3+ and Gemma 4 send thinkingLevel minimal, never a budget (→ 400)")
+    func minimalThinkingLevel() {
+        for model in ProviderKind.geminiFreeModels + ["gemini-3.6-flash", "gemini-flash-lite-latest"] {
+            let config = GeminiProvider.thinkingConfig(for: model)
+            #expect(config?["thinkingLevel"] as? String == "minimal", "for \(model)")
+            #expect(config?["thinkingBudget"] == nil, "for \(model)")
+        }
+    }
+
+    // MARK: - Fallback
+
+    /// Answers each model with the given status (200 streams the model id) and records the calls.
+    private func fallbackProvider(
+        _ statuses: [String: Int], body: String = "PerDay", cooldowns: GeminiModelCooldowns = .init(),
+        fallback: [String] = ["b", "c"]
+    ) -> (GeminiProvider, CallLog) {
+        let log = CallLog()
+        MockURLProtocol.register(host: Self.mockHost) { request in
+            let model = request.url!.lastPathComponent.split(separator: ":").first.map(String.init) ?? ""
+            log.add(model)
+            let status = statuses[model] ?? 200
+            let ok = #"data: {"candidates":[{"content":{"parts":[{"text":"hidden","thought":true},{"text":"\#(model)"}]}}]}"# + "\n\n"
+            return (MockHTTPResponse(statusCode: status), Data((status == 200 ? ok : body).utf8))
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockURLProtocol.self]
+        return (GeminiProvider(apiKey: "k", session: URLSession(configuration: config),
+                               fallbackModels: fallback, cooldowns: cooldowns), log)
+    }
+
+    private final class CallLog: @unchecked Sendable {
+        private let lock = NSLock()
+        private var calls: [String] = []
+        func add(_ model: String) { lock.withLock { calls.append(model) } }
+        var models: [String] { lock.withLock { calls } }
+    }
+
+    private func answer(_ provider: GeminiProvider, _ model: String) async throws -> String {
+        var text = ""
+        for try await token in try await provider.stream(
+            systemPrompt: nil, input: "hi", model: model, options: ProviderOptions()) { text += token }
+        return text
+    }
+
+    @Test("Quota, retired and overloaded models fall through in order, then are skipped")
+    func fallbackSwitchesAndRemembers() async throws {
+        let (provider, log) = fallbackProvider(["a": 429, "b": 503])
+        #expect(try await answer(provider, "a") == "c")
+        #expect(try await answer(provider, "a") == "c")
+        #expect(log.models == ["a", "b", "c", "c"])
+        let (retired, _) = fallbackProvider(["a": 404])
+        #expect(try await answer(retired, "a") == "b")
+    }
+
+    @Test("A bad key or request does not try other models; no fallback list means no fallback")
+    func fallbackStopsOnOtherErrors() async {
+        for (status, fallback) in [(403, ["b"]), (400, ["b"]), (429, [])] {
+            let (provider, log) = fallbackProvider(["a": status], fallback: fallback)
+            await #expect(throws: ProviderError.self) { try await answer(provider, "a") }
+            #expect(log.models == ["a"])
+        }
+    }
+
+    @Test("When every model is out of quota the error is shown, and all are tried again")
+    func fallbackAllExhausted() async {
+        let (provider, log) = fallbackProvider(["a": 429, "b": 429, "c": 429])
+        await #expect(throws: ProviderError.self) { try await answer(provider, "a") }
+        await #expect(throws: ProviderError.self) { try await answer(provider, "a") }
+        #expect(log.models == ["a", "b", "c", "a", "b", "c"])
+    }
+
+    @Test("Cooldowns: daily quota lasts longer than per-minute, expire, and are per key")
+    func cooldownPolicy() {
+        #expect(GeminiProvider.pauseBeforeRetry(after: ProviderError.httpError(statusCode: 429, body: "PerDay")) == 3600)
+        #expect(GeminiProvider.pauseBeforeRetry(after: ProviderError.httpError(statusCode: 429, body: "PerMinute")) == 60)
+        #expect(GeminiProvider.pauseBeforeRetry(after: URLError(.timedOut)) == 60)
+        #expect(GeminiProvider.pauseBeforeRetry(after: URLError(.notConnectedToInternet)) == nil)
+        let cooldowns = GeminiModelCooldowns()
+        let now = Date()
+        cooldowns.pause("a", apiKey: "k", for: 60, now: now)
+        #expect(cooldowns.order(["a", "b"], apiKey: "k", now: now) == ["b"])
+        #expect(cooldowns.order(["a", "b"], apiKey: "other", now: now) == ["a", "b"])
+        #expect(cooldowns.order(["a", "b"], apiKey: "k", now: now.addingTimeInterval(61)) == ["a", "b"])
+    }
+
     @Test("Pro model omits thinkingConfig — Pro cannot disable thinking (budget 0 → 400)")
     func requestBodyOmitsThinkingForPro() throws {
         let req = try GeminiProvider.makeRequest(

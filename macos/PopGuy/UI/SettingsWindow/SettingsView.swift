@@ -750,6 +750,14 @@ private struct APIKeysTab: View {
                 onClear: { clearKey(for: .gemini, draft: &geminiKey) },
                 onVerify: { await verifyKey(for: .gemini) }
             )
+            Text("Works with a free Google AI Studio key. When a model runs out of quota, PopGuy switches to the next free one: Gemini 3.5 Flash-Lite, 3.1 Flash-Lite, Gemma 4 26B, Gemma 4 31B. On the free tier, Google may use your text to improve its products.")
+                .font(.settingsCaption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if settings.hasGeminiActionsOffFreeModel {
+                Button("Use the free model for all Gemini actions") { settings.useGeminiFreeModel() }
+                    .buttonStyle(RowTextButtonStyle())
+            }
         }
 
         providerCard(.glm, ProviderKind.glm.displayName) {

@@ -186,17 +186,17 @@ struct PrincipalActionsTests {
 
     // MARK: - Show label
 
-    @Test("no action is labeled by default")
-    func noActionLabeledByDefault() {
+    @Test("only Translate is labeled by default")
+    func onlyTranslateLabeledByDefault() {
         let (suite, name) = makeSuite()
         defer { removeSuite(name) }
 
         let store = SettingsStore(defaults: suite)
         store.addCustomAction(CustomAction(title: "C", systemPrompt: "p", isEnabled: true))
 
-        #expect(store.labeledActionIDs.isEmpty)
+        #expect(store.labeledActionIDs == [.builtin(.translate)])
         for id in store.actionOrder {
-            #expect(!store.isLabeled(id))
+            #expect(store.isLabeled(id) == (id == .builtin(.translate)))
         }
     }
 

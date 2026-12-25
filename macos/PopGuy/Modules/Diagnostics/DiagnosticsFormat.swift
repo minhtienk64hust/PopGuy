@@ -151,7 +151,8 @@ nonisolated enum DiagnosticsFormat {
     /// 6. `sk-` keys (case-sensitive): `sk-` plus `[A-Za-z0-9_-]` characters when
     ///    no ASCII letter or digit comes just before it, or anywhere `sk-` plus
     ///    16 or more of them that include at least one digit `[0-9]`.
-    /// 7. Google keys (case-sensitive): `AIza` plus 30 or more `[A-Za-z0-9_-]`.
+    /// 7. Google keys (case-sensitive): `AIza` plus 30 or more `[A-Za-z0-9_-]`, or
+    ///    the newer `AQ.` plus 30 or more `[A-Za-z0-9_.-]`.
     /// 8. The home folder path (case-sensitive), as whole path components,
     ///    becomes `~`.
     /// Idempotent, so it can run at write time and again at export.
@@ -198,7 +199,7 @@ nonisolated enum DiagnosticsFormat {
                 #"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]+|sk-(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{16,}"#,
                 redacted, false
             ),
-            (#"AIza[A-Za-z0-9_-]{30,}"#, redacted, false),
+            (#"AIza[A-Za-z0-9_-]{30,}|(?<![A-Za-z0-9])AQ\.[A-Za-z0-9_.-]{30,}"#, redacted, false),
         ]
         return rules.compactMap { rule in
             compile(rule.pattern, caseInsensitive: rule.caseInsensitive).map { ($0, rule.template) }

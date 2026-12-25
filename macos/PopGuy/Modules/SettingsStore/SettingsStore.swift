@@ -840,7 +840,7 @@ final class SettingsStore: ObservableObject {
         proofreadConfig = Self.migratedConfig(coercedProofreadConfig)
         let rawTranslateConfig = Self.load(ActionConfig.self, key: Keys.translateConfig, from: defaults) ?? .defaultTranslate
         translateConfig  = Self.migratedConfig(rawTranslateConfig)
-        defaultTargetLanguage = defaults.string(forKey: Keys.targetLanguage) ?? "en"
+        defaultTargetLanguage = defaults.string(forKey: Keys.targetLanguage) ?? "vi"
         ollamaBaseURL         = defaults.string(forKey: Keys.ollamaBaseURL)  ?? "http://localhost:11434/v1"
         customBaseURL         = defaults.string(forKey: Keys.customBaseURL)  ?? ""
         claudeCLIPath  = defaults.string(forKey: Keys.claudeCLIPath)  ?? SettingsStore.detectCLIPath("claude")
@@ -977,7 +977,8 @@ final class SettingsStore: ObservableObject {
 
         actionOrder = reconciledOrder
         principalActionIDs = resolvedPrincipal
-        labeledActionIDs = Self.load(Set<ActionIdentifier>.self, key: Keys.labeledActionIDs, from: defaults) ?? []
+        labeledActionIDs = Self.load(Set<ActionIdentifier>.self, key: Keys.labeledActionIDs, from: defaults)
+            ?? [.builtin(.translate)]
         // Persist first-launch / upgrade migration (`didSet` does not run on init).
         if rawPrincipal == nil {
             save(principalActionIDs, key: Keys.principalActionIDs)
@@ -1006,11 +1007,11 @@ final class SettingsStore: ObservableObject {
     /// Canonical default order for the six built-in actions.
     /// Custom actions are appended after these in `customActions` array order.
     static let defaultBuiltinOrder: [ActionIdentifier] = [
+        .builtin(.translate),
         .builtin(.improve),
         .builtin(.shorten),
         .builtin(.proofread),
         .builtin(.prompt),
-        .builtin(.translate),
         .dictionary,
         .speak,
     ]
@@ -1732,6 +1733,35 @@ final class SettingsStore: ObservableObject {
         let moved = apply(change(before, readiness), over: before)
         Self.adoptionLog.info(
             "provider adoption (\(trigger, privacy: .public)): \(moved, privacy: .public) action(s) moved")
+    }
+
+    /// Whether any action on Gemini uses a model other than the free default.
+    var hasGeminiActionsOffFreeModel: Bool { Self.onGeminiFreeModel(adoptableActions) != adoptableActions }
+
+    /// Puts every action already on Gemini on the free default model.
+    func useGeminiFreeModel() {
+        let before = adoptableActions
+        _ = apply(Self.onGeminiFreeModel(before), over: before)
+    }
+
+    private static func onGeminiFreeModel(_ actions: AdoptableActions) -> AdoptableActions {
+        let model = ProviderKind.geminiFreeModels[0]
+        func moved(_ config: ActionConfig) -> ActionConfig {
+            guard config.providerKind == .gemini else { return config }
+            return ActionConfig(id: config.id, providerKind: .gemini, model: model,
+                                customPrompt: config.customPrompt, tone: config.tone)
+        }
+        var result = actions
+        result.improve = moved(actions.improve)
+        result.shorten = moved(actions.shorten)
+        result.proofread = moved(actions.proofread)
+        result.prompt = moved(actions.prompt)
+        result.translate = moved(actions.translate)
+        for index in result.customActions.indices where result.customActions[index].providerKind == .gemini {
+            result.customActions[index].model = model
+        }
+        if result.followUpProviderKind == .gemini { result.followUpModel = model }
+        return result
     }
 
     private var adoptableActions: AdoptableActions {

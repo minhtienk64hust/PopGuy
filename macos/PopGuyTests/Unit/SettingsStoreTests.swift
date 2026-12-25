@@ -53,13 +53,13 @@ struct SettingsStoreTests {
         #expect(store.translateConfig.model == ActionConfig.defaultModel)
     }
 
-    @Test("default target language is 'en'")
+    @Test("default target language is 'vi'")
     func defaultTargetLanguage() {
         let (suite, name) = makeSuite()
         defer { removeSuite(name) }
 
         let store = SettingsStore(defaults: suite)
-        #expect(store.defaultTargetLanguage == "en")
+        #expect(store.defaultTargetLanguage == "vi")
     }
 
     @Test("default Ollama base URL is localhost:11434")
@@ -681,15 +681,15 @@ struct SettingsStoreTests {
         let store = SettingsStore(defaults: suite)
         // Expected: valid persisted entries in their persisted order, then missing canonical entries appended.
         // Valid from persisted (first-occurrence): .custom(a), .speak, .builtin(.improve)
-        // Missing canonical (in canonical order): .builtin(.shorten), .builtin(.proofread), .builtin(.prompt), .builtin(.translate), .dictionary
+        // Missing canonical (in canonical order): .builtin(.translate), .builtin(.shorten), .builtin(.proofread), .builtin(.prompt), .dictionary
         let expected: [ActionIdentifier] = [
             .custom(a.id),
             .speak,
             .builtin(.improve),
+            .builtin(.translate),
             .builtin(.shorten),
             .builtin(.proofread),
             .builtin(.prompt),
-            .builtin(.translate),
             .dictionary,
         ]
         #expect(store.actionOrder == expected)
@@ -731,17 +731,17 @@ struct SettingsStoreTests {
 
         let store = SettingsStore(defaults: suite)
         // Fresh store: actionOrder = defaultBuiltinOrder (no customs).
-        // Default: [.improve, .shorten, .proofread, .prompt, .translate, .dictionary, .speak]
+        // Default: [.translate, .improve, .shorten, .proofread, .prompt, .dictionary, .speak]
         // Move .speak (index 6) to the front (toOffset: 0).
         store.moveAction(fromOffsets: IndexSet(integer: 6), toOffset: 0)
 
         let expected: [ActionIdentifier] = [
             .speak,
+            .builtin(.translate),
             .builtin(.improve),
             .builtin(.shorten),
             .builtin(.proofread),
             .builtin(.prompt),
-            .builtin(.translate),
             .dictionary,
         ]
         #expect(store.actionOrder == expected)
@@ -786,11 +786,11 @@ struct SettingsStoreTests {
 
         let expected: [ActionIdentifier] = [
             .speak,
+            .builtin(.translate),
             .builtin(.improve),
             .builtin(.shorten),
             .builtin(.proofread),
             .builtin(.prompt),
-            .builtin(.translate),
             .dictionary,
         ]
         #expect(store1.actionOrder == expected)
@@ -808,18 +808,18 @@ struct SettingsStoreTests {
         defer { removeSuite(name) }
 
         let store = SettingsStore(defaults: suite)
-        // Default: [improve(0), shorten(1), proofread(2), prompt(3), translate(4), dictionary(5), speak(6)]
-        // Move improve (index 0) to toOffset 7 (end) → [shorten, proofread, prompt, translate, dictionary, speak, improve]
+        // Default: [translate(0), improve(1), shorten(2), proofread(3), prompt(4), dictionary(5), speak(6)]
+        // Move translate (index 0) to toOffset 7 (end) → [improve, shorten, proofread, prompt, dictionary, speak, translate]
         store.moveAction(fromOffsets: IndexSet(integer: 0), toOffset: 7)
 
         let expected: [ActionIdentifier] = [
+            .builtin(.improve),
             .builtin(.shorten),
             .builtin(.proofread),
             .builtin(.prompt),
-            .builtin(.translate),
             .dictionary,
             .speak,
-            .builtin(.improve),
+            .builtin(.translate),
         ]
         #expect(store.actionOrder == expected)
     }
@@ -830,19 +830,19 @@ struct SettingsStoreTests {
         defer { removeSuite(name) }
 
         let store = SettingsStore(defaults: suite)
-        // Default: [improve(0), shorten(1), proofread(2), prompt(3), translate(4), dictionary(5), speak(6)]
-        // Move improve+shorten (indices 0,1) to toOffset 5.
+        // Default: [translate(0), improve(1), shorten(2), proofread(3), prompt(4), dictionary(5), speak(6)]
+        // Move translate+improve (indices 0,1) to toOffset 5.
         // adjustedDest = 5 - 2 = 3 (two source indices < 5).
-        // After removal: [proofread, prompt, translate, dictionary, speak]
-        // Insert at 3: [proofread, prompt, translate, improve, shorten, dictionary, speak]
+        // After removal: [shorten, proofread, prompt, dictionary, speak]
+        // Insert at 3: [shorten, proofread, prompt, translate, improve, dictionary, speak]
         store.moveAction(fromOffsets: IndexSet([0, 1]), toOffset: 5)
 
         let expected: [ActionIdentifier] = [
+            .builtin(.shorten),
             .builtin(.proofread),
             .builtin(.prompt),
             .builtin(.translate),
             .builtin(.improve),
-            .builtin(.shorten),
             .dictionary,
             .speak,
         ]
@@ -906,15 +906,15 @@ struct SettingsStoreTests {
 
         // Move .speak (index 6) to the front.
         store.moveAction(fromOffsets: IndexSet(integer: 6), toOffset: 0)
-        // actionOrder is now: [speak, improve, shorten, proofread, prompt, translate, dictionary]
+        // actionOrder is now: [speak, translate, improve, shorten, proofread, prompt, dictionary]
 
         // enabledOrderedIdentifiers should follow the reordered sequence, filtering disabled.
-        // speak ✓, improve ✓, shorten ✗ (disabled), proofread ✓, prompt ✗ (disabled), translate ✓
+        // speak ✓, translate ✓, improve ✓, shorten ✗ (disabled), proofread ✓, prompt ✗ (disabled)
         let expected: [ActionIdentifier] = [
             .speak,
+            .builtin(.translate),
             .builtin(.improve),
             .builtin(.proofread),
-            .builtin(.translate),
         ]
         #expect(store.enabledOrderedIdentifiers == expected)
     }
@@ -1025,19 +1025,19 @@ struct SettingsStoreTests {
         let result = store.enabledOrderedIdentifiers
         // promptEnabled defaults to false, speakEnabled is now false, disabledCustom is disabled.
         // Expected order (from actionOrder) filtering enabled:
+        //   .builtin(.translate)  ✓ enabled
         //   .builtin(.improve)    ✓ enabled
         //   .builtin(.shorten)    ✓ enabled
         //   .builtin(.proofread)  ✓ enabled
         //   .builtin(.prompt)     ✗ disabled (default false)
-        //   .builtin(.translate)  ✓ enabled
         //   .speak                ✗ disabled
         //   .custom(enabledCustom.id)  ✓ enabled
         //   .custom(disabledCustom.id) ✗ disabled
         let expected: [ActionIdentifier] = [
+            .builtin(.translate),
             .builtin(.improve),
             .builtin(.shorten),
             .builtin(.proofread),
-            .builtin(.translate),
             .custom(enabledCustom.id),
         ]
         #expect(result == expected)
@@ -1181,6 +1181,26 @@ struct SettingsStoreTests {
         #expect(SettingsStore(defaults: suite).improveConfig.model == "gemini-4-argon")
     }
 
+    @Test("the free-model button moves only Gemini actions, keeping prompt and tone, and persists")
+    func useGeminiFreeModel() {
+        let (suite, name) = makeSuite()
+        defer { removeSuite(name) }
+
+        let store = SettingsStore(defaults: suite)
+        #expect(!store.hasGeminiActionsOffFreeModel)
+        store.improveConfig = ActionConfig(id: .improve, providerKind: .gemini, model: "gemini-4-argon",
+                                           customPrompt: "x", tone: .formal)
+        store.shortenConfig = ActionConfig(id: .shorten, providerKind: .anthropic, model: "claude-opus-5")
+        #expect(store.hasGeminiActionsOffFreeModel)
+
+        store.useGeminiFreeModel()
+        #expect(!store.hasGeminiActionsOffFreeModel)
+        #expect(store.improveConfig == ActionConfig(id: .improve, providerKind: .gemini,
+                                                    model: "gemini-3.5-flash-lite", customPrompt: "x", tone: .formal))
+        #expect(store.shortenConfig.model == "claude-opus-5")
+        #expect(SettingsStore(defaults: suite).improveConfig.model == "gemini-3.5-flash-lite")
+    }
+
     @Test("legacy-but-active model is left unchanged")
     func legacyActiveModelUnchanged() throws {
         let (suite, name) = makeSuite()
@@ -1296,9 +1316,9 @@ struct SettingsStoreTests {
         store.dictionaryConfig.isEnabled = true
         store.setPrincipal(.dictionary, true)
         // Prompt, Look up and Speak lead the toolbar: none of them may be a button.
-        store.moveAction(fromOffsets: IndexSet([3, 4, 5, 6]), toOffset: 0)
+        store.moveAction(fromOffsets: IndexSet([4, 5, 6]), toOffset: 0)
         #expect(Array(store.principalOrderedIdentifiers.prefix(4)) == [
-            .builtin(.prompt), .builtin(.translate), .dictionary, .speak,
+            .builtin(.prompt), .dictionary, .speak, .builtin(.translate),
         ])
 
         #expect(store.effectiveFollowUpActionIDs == [.builtin(.translate), .builtin(.improve), .builtin(.shorten)])

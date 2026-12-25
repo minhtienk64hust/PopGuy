@@ -131,7 +131,7 @@ extension ProviderKind {
         switch self {
         case .openAI:          return "gpt-6.1-terra"
         case .anthropic:       return "claude-sonnet-5-5"
-        case .gemini:          return "gemini-3.8-flash"
+        case .gemini:          return Self.geminiFreeModels[0]
         case .glm:             return "glm-5.3"
         case .openRouter:      return "openai/gpt-6.1-sol"
         case .claudeCLI, .codexCLI, .geminiCLI:
@@ -144,6 +144,13 @@ extension ProviderKind {
     /// OpenRouter's router to a free model: where a free-tier account's new key
     /// starts, since `defaultModel` is paid there (GitHub issue #19).
     public nonisolated static let openRouterFreeModel = "openrouter/free"
+
+    /// Fast Gemini API models with the largest free-tier quotas, in the order they are
+    /// tried. Free requests per day (AI Studio, 2026-12-25): 500, 500, 14,400, 14,400;
+    /// the regular Flash models only get 20.
+    public nonisolated static let geminiFreeModels = [
+        "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemma-4-26b-a4b-it", "gemma-4-31b-it",
+    ]
 
     /// Guidance shown in the Model field's (i) tooltip, telling the user which
     /// model identifier this provider expects and where to find valid values.
@@ -160,7 +167,7 @@ extension ProviderKind {
         case .googleTranslate:
             return "Google Translate handles translation automatically and does not use a model identifier — this field can be left empty."
         case .gemini:
-            return "Type a model id, or click Load models to list the Gemini models your API key can use."
+            return "Type a model id, or click Load models to list the Gemini models your API key can use. On a free key, gemini-3.5-flash-lite is fast and allows about 500 requests a day; PopGuy switches to another free model when it runs out."
         case .glm:
             return "Type a model id, or click Load models to list the models your z.ai account can use."
         case .openRouter:

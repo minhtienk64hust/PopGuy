@@ -741,7 +741,8 @@ struct ToolbarView: View {
                     selection: $viewModel.targetLanguage,
                     controlHeight: metrics.controlHeight,
                     controlRadius: metrics.controlRadius,
-                    zoom: zoom
+                    zoom: zoom,
+                    onPick: { _ in viewModel.triggerTranslate() }
                 )
                 .opacity(isActionRunning ? 0.5 : 1)
                 .allowsHitTesting(!isActionRunning)
@@ -1789,10 +1790,8 @@ private struct LanguagePicker: View {
     let controlHeight: CGFloat
     let controlRadius: CGFloat
     let zoom: CGFloat
-    /// Called after the selection changes. When set (Dictionary), picking a
-    /// language re-runs the action immediately; nil (Translate) just updates
-    /// the selection.
-    var onPick: ((TargetLanguage) -> Void)? = nil
+    /// Called after the selection changes: picking a language runs the action at once.
+    let onPick: (TargetLanguage) -> Void
 
     @State private var isHovered = false
 
@@ -1801,7 +1800,7 @@ private struct LanguagePicker: View {
             ForEach(TargetLanguage.allCases) { lang in
                 Button {
                     selection = lang
-                    onPick?(lang)
+                    onPick(lang)
                 } label: {
                     if selection == lang {
                         Label(lang.rawValue, systemImage: "checkmark")

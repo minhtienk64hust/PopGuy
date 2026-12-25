@@ -17,6 +17,22 @@ Select text in any app, get a floating toolbar to improve, translate or transfor
 
 ![PopGuy](assets/poster.png)
 
+## About this fork
+
+An unofficial, modified version of [Coprimal/PopGuy](https://github.com/Coprimal/PopGuy) (based on 1.5.7, changed on 2026-12-25). macOS changes:
+
+- Google Gemini works with a free AI Studio key, and switches between the free models when one runs out of quota.
+- Translate comes first on the toolbar, translates to Vietnamese by default, and runs as soon as you pick another language.
+- Automatic updates are off, because the official feed would replace this version with the original.
+
+The download links below are for the official app. To get this version, build it from source: see [Build](#build). Xcode also needs the Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`), and without a Developer ID certificate, sign it to run locally:
+
+```sh
+xcodebuild -project macos/PopGuy.xcodeproj -scheme PopGuy -configuration Release -skipMacroValidation \
+  -derivedDataPath build CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO build
+open build/Build/Products/Release
+```
+
 ## Features
 
 - **Improve**: rewrite the selection with AI and review an inline diff before applying it. Your text never changes until you accept.
